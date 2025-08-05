@@ -1,0 +1,80 @@
+module d_latch (
+  input  logic d,        // Data input
+  input  logic en,       // Enable signal (acts as control)
+  output logic q         // Output
+);
+
+  always_comb begin
+    if (en)
+      q = d;             // Store input only when enable is high
+    // Else, retain previous q (assumes q has memory in simulation or synthesis)
+  end
+
+endmodule
+----------------------------------------------------------------------------------------------------------------------------------------
+🧠 How It Works:
+When en = 1, the latch is "transparent" — q follows d.
+
+When en = 0, q holds the last value — acts as storage.
+
+No clock is required — the en signal controls when data is stored.
+In a D-latch, q follows d only when en is high.
+When en = 0, the latch closes, and q retains its last value — meaning it does not respond to changes in d anymore.
+-----------------------------------------------------------------------------------------------------------------------------------------------
+| Time | `en` | `d` | `q` |                                        |
+| ---- | ---- | --- | --- | -------------------------------------- |
+| 0    | 0    | 1   | 0   | (Latch closed, holds previous q = 0)   |
+| 5    | 1    | 1   | 1   | (Enable high, stores d = 1)            |
+| 10   | 1    | 0   | 0   | (Transparent, q follows d)             |
+| 15   | 0    | 1   | 0   | (Latch closed, q holds last value = 0) |
+| 20   | 1    | 1   | 1   | (Enable again, q updated)              |
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+✅ What is Clock Gating (In Simple Terms)?
+Instead of always feeding the clock to a register or logic block, you add logic to turn the clock off when it's not needed — saving dynamic power.
+module clock_gating_example (
+  input  logic clk,        // Main system clock
+  input  logic en,         // Enable signal (controls clock gating)
+  input  logic d,          // Data input
+  output logic q           // Stored output
+);
+
+  logic gated_clk;
+
+  // Simple clock gating logic (AND gate)
+  assign gated_clk = clk & en;
+
+  always_ff @(posedge gated_clk) begin
+    q <= d;
+  end
+
+endmodule
+----------------------------------------------------------------------------------power Domain--------------------------------------------------------------------
+ Simple Power Domain Concept (Behavioral Example):
+Here's a conceptual SystemVerilog-level RTL showing a signal gated by a power_on signal:
+// RTL: power_domain_example.sv
+module power_domain_example (
+  input  logic clk,
+  input  logic rst_n,
+  input  logic power_on,      // Power control signal
+  input  logic data_in,
+  output logic data_out
+);
+
+  // Simulated power-aware behavior
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)
+      data_out <= 0;
+    else if (power_on)
+      data_out <= data_in;     // Active logic when powered ON
+    else
+      data_out <= data_out;    // Simulated retention during power-off
+  end
+
+endmodule
+| Time | `power_on` | `data_in` | `data_out` | Explanation                  |
+| ---- | ---------- | --------- | ---------- | ---------------------------- |
+| 0ns  | 0          | X         | 0          | Reset state                  |
+| 10ns | 1          | 1         | 1          | Power ON → logic updates     |
+| 20ns | 0          | 0         | 1          | Power OFF → holds last value |
+| 30ns | 1          | 0         | 0          | Power ON → updates again     |
+
